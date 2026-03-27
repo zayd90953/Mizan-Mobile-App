@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="theme-color" content="#0a0a0a"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<title>Mizan</title>
+<link rel="manifest" href="manifest.json"/>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0a0a0a; --surface: #111111; --surface2: #1a1a1a;
+    --border: rgba(255,255,255,0.07); --text: #f0ece3;
+    --muted: rgba(240,236,227,0.4); --gold: #c9a84c;
+    --gold-dim: rgba(201,168,76,0.15); --green: #4caf7d;
+    --green-dim: rgba(76,175,125,0.12); --red: #e05c5c;
+    --red-dim: rgba(224,92,92,0.12); --radius: 18px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column; max-width: 430px; margin: 0 auto; min-height: 100vh; }
+
+  .header { padding: 52px 24px 20px; display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid var(--border); }
+  .header-arabic { font-family: 'Amiri', serif; font-size: 13px; color: var(--gold); letter-spacing: 0.04em; }
+  .header-title { font-size: 28px; font-weight: 300; letter-spacing: -0.5px; }
+  .header-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+  .score-block { padding: 28px 24px 20px; display: flex; align-items: flex-end; gap: 12px; }
+  .score-number { font-family: 'Amiri', serif; font-size: 72px; line-height: 1; transition: color 0.4s; }
+  .score-number.pos { color: var(--green); }
+  .score-number.neg { color: var(--red); }
+  .score-number.zero { color: var(--muted); }
+  .score-label { font-size: 13px; color: var(--muted); padding-bottom: 14px; line-height: 1.4; }
+
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 24px 24px; }
+  .act-btn {
+    border: none; border-radius: var(--radius); padding: 0; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; height: 110px; font-family: 'DM Sans', sans-serif;
+    transition: transform 0.12s, opacity 0.12s; position: relative; overflow: hidden;
+  }
+  .act-btn:active { transform: scale(0.95); opacity: 0.85; }
+  .act-btn.good { background: var(--green-dim); border: 1px solid rgba(76,175,125,0.25); }
+  .act-btn.bad { background: var(--red-dim); border: 1px solid rgba(224,92,92,0.25); }
+  .act-btn .btn-icon { font-size: 36px; line-height: 1; }
+  .act-btn .btn-icon.good-icon { color: var(--green); }
+  .act-btn .btn-icon.bad-icon { color: var(--red); }
+  .act-btn .btn-label { font-size: 12px; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; }
+
+  .ripple { position: absolute; border-radius: 50%; transform: scale(0); animation: ripple-anim 0.5s linear; pointer-events: none; }
+  @keyframes ripple-anim { to { transform: scale(4); opacity: 0; } }
+
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+    display: flex; align-items: flex-end; justify-content: center;
+    z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  }
+  .overlay.open { opacity: 1; pointer-events: all; }
+  .sheet {
+    background: var(--surface); border-radius: 24px 24px 0 0;
+    width: 100%; max-width: 430px; padding: 20px 24px 40px;
+    transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.32,0.72,0,1);
+    border-top: 1px solid var(--border); max-height: 88vh; overflow-y: auto;
+  }
+  .overlay.open .sheet { transform: translateY(0); }
+  .sheet-handle { width: 36px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 20px; }
+  .sheet-title { font-size: 18px; font-weight: 500; margin-bottom: 16px; }
+  .sheet-title.good { color: var(--green); }
+  .sheet-title.bad { color: var(--red); }
+
+  .chip-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .chip {
+    border: 1px solid var(--border); border-radius: 40px;
+    padding: 7px 12px; font-size: 13px; cursor: pointer;
+    background: transparent; color: var(--muted);
+    transition: all 0.15s; font-family: 'DM Sans', sans-serif;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .chip-w {
+    font-size: 10px; font-weight: 500; padding: 1px 5px;
+    border-radius: 20px; background: rgba(255,255,255,0.06);
+    color: rgba(255,255,255,0.25);
+  }
+  .chip.selected.good { border-color: var(--green); background: var(--green-dim); color: var(--green); }
+  .chip.selected.good .chip-w { background: rgba(76,175,125,0.2); color: var(--green); }
+  .chip.selected.bad { border-color: var(--red); background: var(--red-dim); color: var(--red); }
+  .chip.selected.bad .chip-w { background: rgba(224,92,92,0.2); color: var(--red); }
+
+  .weight-row { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+  .weight-label { font-size: 13px; color: var(--muted); flex-shrink: 0; }
+  input[type=range] { flex: 1; -webkit-appearance: none; height: 4px; border-radius: 2px; outline: none; background: var(--border); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; cursor: pointer; background: var(--gold); }
+  .weight-val { font-size: 15px; font-weight: 500; min-width: 20px; text-align: right; color: var(--gold); }
+  .weight-hint { font-size: 11px; color: var(--muted); margin-bottom: 14px; padding-left: 2px; min-height: 16px; font-style: italic; }
+
+  .note-input {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px 14px; color: var(--text);
+    font-family: 'DM Sans', sans-serif; font-size: 14px;
+    outline: none; resize: none; margin-bottom: 16px;
+  }
+  .note-input::placeholder { color: var(--muted); }
+  .note-input:focus { border-color: rgba(255,255,255,0.18); }
+
+  .confirm-btn {
+    width: 100%; padding: 16px; border: none; border-radius: 14px;
+    font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 500;
+    cursor: pointer; transition: opacity 0.15s;
+  }
+  .confirm-btn.good { background: var(--green); color: #071a0e; }
+  .confirm-btn.bad { background: var(--red); color: #1a0707; }
+  .confirm-btn:active { opacity: 0.8; }
+
+  .divider { height: 1px; background: var(--border); margin: 0 24px; }
+
+  .chart-section { padding: 24px 24px 12px; }
+  .section-label { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 16px; }
+  .chart-wrap { position: relative; width: 100%; height: 180px; }
+
+  .log-section { padding: 0 24px 100px; }
+  .log-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .log-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
+  .log-dot.good { background: var(--green); }
+  .log-dot.bad { background: var(--red); }
+  .log-content { flex: 1; }
+  .log-cat { font-size: 14px; font-weight: 500; }
+  .log-note { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .log-time { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .log-pts { font-size: 13px; font-weight: 500; }
+  .log-pts.good { color: var(--green); }
+  .log-pts.bad { color: var(--red); }
+
+  .tabbar {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 430px; display: flex;
+    background: rgba(10,10,10,0.95); border-top: 1px solid var(--border);
+    backdrop-filter: blur(12px); z-index: 50;
+  }
+  .tab {
+    flex: 1; padding: 12px 0 18px; display: flex; flex-direction: column;
+    align-items: center; gap: 4px; cursor: pointer; border: none; background: none;
+    font-family: 'DM Sans', sans-serif; transition: opacity 0.15s;
+  }
+  .tab-icon { font-size: 20px; }
+  .tab-text { font-size: 10px; letter-spacing: 0.04em; color: var(--muted); text-transform: uppercase; }
+  .tab.active .tab-text { color: var(--gold); }
+
+  .page { display: none; flex-direction: column; flex: 1; padding-bottom: 70px; overflow-y: auto; }
+  .page.active { display: flex; }
+
+  .toast {
+    position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 40px; padding: 10px 20px; font-size: 13px;
+    opacity: 0; transition: all 0.3s; pointer-events: none; z-index: 200; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 24px 24px 16px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+  .stat-card .s-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .stat-card .s-val { font-size: 26px; font-family: 'Amiri', serif; }
+  .stat-card .s-val.pos { color: var(--green); }
+  .stat-card .s-val.neg { color: var(--red); }
+  .stat-card .s-val.gold { color: var(--gold); }
+
+  .empty { text-align: center; padding: 48px 24px; color: var(--muted); font-size: 14px; line-height: 1.8; }
+  .empty-arabic { font-family: 'Amiri', serif; font-size: 22px; color: var(--gold); display: block; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<div class="page active" id="page-home">
+  <div class="header">
+    <span class="header-arabic">ميزان</span>
+    <span class="header-title">Mizan</span>
+    <span class="header-sub" id="today-date"></span>
+  </div>
+  <div class="score-block">
+    <div class="score-number zero" id="score-num">0</div>
+    <div class="score-label">today's<br>balance</div>
+  </div>
+  <div class="actions">
+    <button class="act-btn good" onclick="openSheet('good')">
+      <span class="btn-icon good-icon">+</span>
+      <span class="btn-label">Good deed</span>
+    </button>
+    <button class="act-btn bad" onclick="openSheet('bad')">
+      <span class="btn-icon bad-icon">−</span>
+      <span class="btn-label">Sin / waste</span>
+    </button>
+  </div>
+  <div class="divider"></div>
+  <div class="chart-section">
+    <div class="section-label">7-day balance</div>
+    <div class="chart-wrap"><canvas id="chart7"></canvas></div>
+  </div>
+  <div class="divider"></div>
+  <div class="log-section">
+    <div class="section-label" style="padding-top:20px;">Today's log</div>
+    <div id="log-list"></div>
+  </div>
+</div>
+
+<!-- STATS -->
+<div class="page" id="page-stats">
+  <div class="header">
+    <span class="header-arabic">إحصائيات</span>
+    <span class="header-title">Overview</span>
+    <span class="header-sub">Your journey so far</span>
+  </div>
+  <div class="stats-grid">
+    <div class="stat-card"><div class="s-label">All time score</div><div class="s-val gold" id="st-total">0</div></div>
+    <div class="stat-card"><div class="s-label">Best day</div><div class="s-val pos" id="st-best">0</div></div>
+    <div class="stat-card"><div class="s-label">Good deeds</div><div class="s-val pos" id="st-good">0</div></div>
+    <div class="stat-card"><div class="s-label">Sins logged</div><div class="s-val neg" id="st-bad">0</div></div>
+  </div>
+  <div class="divider"></div>
+  <div class="chart-section">
+    <div class="section-label">30-day balance</div>
+    <div class="chart-wrap" style="height:200px;"><canvas id="chart30"></canvas></div>
+  </div>
+  <div class="divider"></div>
+  <div class="log-section">
+    <div class="section-label" style="padding-top:20px;">All time log</div>
+    <div id="log-all"></div>
+  </div>
+</div>
+
+<!-- LOG SHEET -->
+<div class="overlay" id="overlay" onclick="closeSheetOutside(event)">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="sheet-title">Good deed</div>
+    <div class="chip-grid" id="chip-grid"></div>
+    <div class="weight-row">
+      <span class="weight-label">Weight</span>
+      <input type="range" min="1" max="5" step="1" value="2" id="weight-slider" oninput="onSliderMove(this.value)"/>
+      <span class="weight-val" id="weight-display">2</span>
+    </div>
+    <div class="weight-hint" id="weight-hint">Select a category to see its default weight</div>
+    <textarea class="note-input" id="note-input" rows="2" placeholder="Add a note (optional)…"></textarea>
+    <button class="confirm-btn good" id="confirm-btn" onclick="confirmLog()">Log it</button>
+  </div>
+</div>
+
+<!-- TAB BAR -->
+<div class="tabbar">
+  <button class="tab active" onclick="switchTab('home',this)">
+    <span class="tab-icon">⚖️</span>
+    <span class="tab-text">Today</span>
+  </button>
+  <button class="tab" onclick="switchTab('stats',this)">
+    <span class="tab-icon">📈</span>
+    <span class="tab-text">Stats</span>
+  </button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const CATS = {
+  good: [
+    { name: 'Salah (on time)', weight: 5, reason: 'First thing asked on Qiyamah' },
+    { name: 'Fasting',         weight: 5, reason: 'Pillar — immense reward' },
+    { name: 'Quran',           weight: 4, reason: 'Direct connection to Allah' },
+    { name: 'Charity',         weight: 4, reason: 'Extinguishes sins like water' },
+    { name: 'Helped someone',  weight: 3, reason: 'Serving people = worship' },
+    { name: 'Dhikr',           weight: 2, reason: 'Light but constant reward' },
+    { name: 'Istighfar',       weight: 2, reason: 'Wipes sins, easy to do' },
+    { name: 'Dua',             weight: 2, reason: 'Worship in itself' },
+    { name: 'Good intention',  weight: 1, reason: 'Rewarded even without action' },
+    { name: 'Other good',      weight: 2, reason: 'Adjust weight as needed' },
+  ],
+  bad: [
+    { name: 'Missed Salah',         weight: 5, reason: 'Abandoning a pillar' },
+    { name: 'Haram content',        weight: 4, reason: 'Corrupts the heart directly' },
+    { name: 'Backbiting',           weight: 4, reason: 'Like eating your brother\'s flesh' },
+    { name: 'Anger acted on',       weight: 3, reason: 'Shaitan\'s main entry point' },
+    { name: 'Bad thought acted on', weight: 3, reason: 'Thought alone = not counted; action is' },
+    { name: 'Lie',                  weight: 3, reason: 'Leads to worse (Hadith)' },
+    { name: 'Wasted time (1hr+)',   weight: 3, reason: 'Time is amanah' },
+    { name: 'Phone/mindless scroll',weight: 2, reason: 'Habitual — adds up fast' },
+    { name: 'Missed Quran',         weight: 2, reason: 'Breaking a good habit' },
+    { name: 'Other sin',            weight: 2, reason: 'Adjust weight as needed' },
+  ]
+};
+
+let currentType = 'good';
+let selectedCat = null;
+let entries = JSON.parse(localStorage.getItem('mizan_entries') || '[]');
+let chart7Inst = null, chart30Inst = null;
+
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function todayEntries() { return entries.filter(e => e.date === todayKey()); }
+function todayScore() { return todayEntries().reduce((s,e) => s+e.pts, 0); }
+function save() { localStorage.setItem('mizan_entries', JSON.stringify(entries)); }
+
+function openSheet(type) {
+  currentType = type;
+  selectedCat = null;
+  document.getElementById('note-input').value = '';
+  document.getElementById('weight-slider').value = 2;
+  document.getElementById('weight-display').textContent = '2';
+  document.getElementById('weight-hint').textContent = 'Select a category to see its default weight';
+  const title = document.getElementById('sheet-title');
+  title.textContent = type === 'good' ? 'Log a good deed' : 'Log a sin / waste';
+  title.className = 'sheet-title ' + type;
+  document.getElementById('confirm-btn').className = 'confirm-btn ' + type;
+  buildChips(type);
+  document.getElementById('overlay').classList.add('open');
+}
+
+function buildChips(type) {
+  const grid = document.getElementById('chip-grid');
+  grid.innerHTML = '';
+  CATS[type].forEach(cat => {
+    const c = document.createElement('button');
+    c.className = 'chip';
+    c.innerHTML = `${cat.name}<span class="chip-w">${cat.weight}</span>`;
+    c.onclick = () => selectChip(c, cat, type);
+    grid.appendChild(c);
+  });
+}
+
+function selectChip(el, cat, type) {
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('selected','good','bad'));
+  el.classList.add('selected', type);
+  selectedCat = cat;
+  document.getElementById('weight-slider').value = cat.weight;
+  document.getElementById('weight-display').textContent = cat.weight;
+  document.getElementById('weight-hint').textContent = cat.reason;
+}
+
+function onSliderMove(val) {
+  document.getElementById('weight-display').textContent = val;
+  if (selectedCat) {
+    const diff = parseInt(val) - selectedCat.weight;
+    let hint = selectedCat.reason;
+    if (diff !== 0) hint += ` · adjusted ${diff > 0 ? '+' : ''}${diff} from default`;
+    document.getElementById('weight-hint').textContent = hint;
+  }
+}
+
+function closeSheetOutside(e) { if (e.target === document.getElementById('overlay')) closeSheet(); }
+function closeSheet() { document.getElementById('overlay').classList.remove('open'); }
+
+function confirmLog() {
+  if (!selectedCat) { showToast('Pick a category first'); return; }
+  const w = parseInt(document.getElementById('weight-slider').value);
+  const note = document.getElementById('note-input').value.trim();
+  const pts = currentType === 'good' ? w : -w;
+  const now = new Date();
+  entries.push({
+    date: todayKey(), ts: now.toISOString(), type: currentType,
+    cat: selectedCat.name, pts, note,
+    time: now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})
+  });
+  save(); closeSheet(); renderHome();
+  showToast(currentType === 'good' ? `+${w} logged ✓` : `${pts} logged`);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function renderScore() {
+  const s = todayScore();
+  const el = document.getElementById('score-num');
+  el.textContent = s > 0 ? '+'+s : s;
+  el.className = 'score-number ' + (s > 0 ? 'pos' : s < 0 ? 'neg' : 'zero');
+}
+
+function renderLogList(id, list) {
+  const el = document.getElementById(id);
+  if (!list.length) {
+    el.innerHTML = '<div class="empty"><span class="empty-arabic">بسم الله</span>No entries yet.<br>Tap + or − to begin.</div>';
+    return;
+  }
+  el.innerHTML = [...list].reverse().map(e => `
+    <div class="log-item">
+      <div class="log-dot ${e.type}"></div>
+      <div class="log-content">
+        <div class="log-cat">${e.cat}</div>
+        ${e.note ? `<div class="log-note">${e.note}</div>` : ''}
+        <div class="log-time">${e.time||''} · ${e.date}</div>
+      </div>
+      <div class="log-pts ${e.type}">${e.pts>0?'+':''}${e.pts}</div>
+    </div>`).join('');
+}
+
+function getDays(n) {
+  const days = [];
+  for (let i = n-1; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate()-i);
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const label = n<=7 ? d.toLocaleDateString([],{weekday:'short'}) : (i%7===0 ? d.toLocaleDateString([],{month:'short',day:'numeric'}) : '');
+    days.push({ key, label, score: entries.filter(e=>e.date===key).reduce((s,e)=>s+e.pts,0) });
+  }
+  return days;
+}
+
+function makeChart(canvasId, days, inst) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return null;
+  if (inst) inst.destroy();
+  const scores = days.map(d=>d.score);
+  return new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: days.map(d=>d.label),
+      datasets: [{
+        data: scores,
+        backgroundColor: scores.map(s => s>=0 ? 'rgba(76,175,125,0.8)' : 'rgba(224,92,92,0.8)'),
+        borderColor: scores.map(s => s>=0 ? '#4caf7d' : '#e05c5c'),
+        borderWidth: 1, borderRadius: 6, borderSkipped: false
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: (items) => days[items[0].dataIndex].key,
+            label: (item) => ' '+(item.raw>0?'+':'')+item.raw+' pts'
+          },
+          backgroundColor:'#1a1a1a', borderColor:'rgba(255,255,255,0.1)', borderWidth:1,
+          titleColor:'rgba(240,236,227,0.5)', bodyColor:'#f0ece3', padding:10
+        }
+      },
+      scales: {
+        x: { ticks:{color:'rgba(240,236,227,0.35)',font:{size:11}}, grid:{display:false}, border:{display:false} },
+        y: { ticks:{color:'rgba(240,236,227,0.35)',font:{size:11}}, grid:{color:'rgba(255,255,255,0.05)'}, border:{display:false} }
+      }
+    }
+  });
+}
+
+function renderHome() {
+  renderScore();
+  renderLogList('log-list', todayEntries());
+  chart7Inst = makeChart('chart7', getDays(7), chart7Inst);
+  document.getElementById('today-date').textContent = new Date().toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
+}
+
+function renderStats() {
+  const total = entries.reduce((s,e)=>s+e.pts,0);
+  const byDay = {};
+  entries.forEach(e => { byDay[e.date]=(byDay[e.date]||0)+e.pts; });
+  const best = Object.values(byDay).length ? Math.max(...Object.values(byDay)) : 0;
+  document.getElementById('st-total').textContent = (total>=0?'+':'')+total;
+  document.getElementById('st-best').textContent = '+'+best;
+  document.getElementById('st-good').textContent = entries.filter(e=>e.type==='good').length;
+  document.getElementById('st-bad').textContent = entries.filter(e=>e.type==='bad').length;
+  renderLogList('log-all', entries);
+  chart30Inst = makeChart('chart30', getDays(30), chart30Inst);
+}
+
+function switchTab(page, tabEl) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  tabEl.classList.add('active');
+  if (page==='stats') renderStats();
+}
+
+document.querySelectorAll('.act-btn').forEach(btn => {
+  btn.addEventListener('click', function(e) {
+    const r = document.createElement('span');
+    const rect = this.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height);
+    r.className = 'ripple';
+    r.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX-rect.left-size/2}px;top:${e.clientY-rect.top-size/2}px;background:${this.classList.contains('good')?'rgba(76,175,125,0.3)':'rgba(224,92,92,0.3)'}`;
+    this.appendChild(r);
+    setTimeout(()=>r.remove(), 600);
+  });
+});
+
+renderHome();
+</script>
+</body>
+</html>
